@@ -72,15 +72,15 @@
 
   const pad2 = (value) => String(value).padStart(2, '0');
 
-  const parseDate = (value) => {
-    const match = FORMAT.regex.exec(value.trim());
+  const parseDate = (value, compiled = FORMAT) => {
+    const match = compiled.regex.exec(value.trim());
     if (!match) return null;
 
     let day = 0;
     let month = 0;
     let year = 0;
 
-    FORMAT.tokens.forEach((token, index) => {
+    compiled.tokens.forEach((token, index) => {
       const number = parseInt(match[index + 1], 10);
       if (token === 'D' || token === 'DD') day = number;
       else if (token === 'M' || token === 'MM') month = number;
@@ -123,6 +123,107 @@
 
   const addDays = (date, days) =>
     new Date(date.getFullYear(), date.getMonth(), date.getDate() + days);
+
+  const getDatePickerVm = (input) => {
+    const root = input.closest('.mx-datepicker');
+    if (!root) return null;
+
+    const candidates = [
+      root.__vue__,
+      root.__vueParentComponent?.proxy,
+      root.__vueParentComponent,
+    ];
+
+    for (const vm of candidates) {
+      if (!vm) continue;
+      if (typeof vm.formatDate === 'function') return vm;
+      const child = (vm.$children || []).find((item) => typeof item.formatDate === 'function');
+      if (child) return child;
+    }
+
+    return null;
+  };
+
+  const splitDigitSegments = (text) => {
+    const segments = [];
+    const regex = /\d+/g;
+    let match;
+    while ((match = regex.exec(text)) !== null) {
+      segments.push({ text: match[0], start: match.index, end: match.index + match[0].length });
+    }
+    return segments;
+  };
+
+  const detectDateFormat = (input) => {
+    const vm = getDatePickerVm(input);
+    if (!vm || typeof vm.formatDate !== 'function') return null;
+
+    let samples;
+    try {
+      samples = [
+        vm.formatDate(new Date(2001, 2, 27)),
+        vm.formatDate(new Date(2001, 2, 4)),
+        vm.formatDate(new Date(2005, 2, 27)),
+      ];
+    } catch {
+      return null;
+    }
+
+    if (samples.some((value) => typeof value !== 'string')) return null;
+
+    const [first, second, third] = samples.map(splitDigitSegments);
+    if (first.length !== 3 || second.length !== 3 || third.length !== 3) return null;
+
+    const indices = [0, 1, 2];
+    const yearIndex = indices.find((index) => first[index].text !== third[index].text);
+    const dayIndex = indices.find((index) => first[index].text !== second[index].text);
+    if (yearIndex === undefined || dayIndex === undefined || yearIndex === dayIndex) return null;
+
+    const monthIndex = indices.find((index) => index !== yearIndex && index !== dayIndex);
+    if (monthIndex === undefined) return null;
+
+    const tokens = [];
+    tokens[yearIndex] = first[yearIndex].text.length === 4 ? 'YYYY' : 'YY';
+    tokens[dayIndex] = second[dayIndex].text.length === 2 ? 'DD' : 'D';
+    tokens[monthIndex] = first[monthIndex].text.length === 2 ? 'MM' : 'M';
+
+    let format = samples[0];
+    for (let index = first.length - 1; index >= 0; index -= 1) {
+      format = format.slice(0, first[index].start) + tokens[index] + format.slice(first[index].end);
+    }
+
+    if (validateFormat(format)) return null;
+
+    const compiled = compileFormat(format);
+    if (formatDate(new Date(2001, 2, 27), format) !== samples[0]) return null;
+
+    const parsed = parseDate(samples[0], compiled);
+    if (
+      !parsed ||
+      parsed.getFullYear() !== 2001 ||
+      parsed.getMonth() !== 2 ||
+      parsed.getDate() !== 27
+    ) {
+      return null;
+    }
+
+    return format;
+  };
+
+  let formatResolved = false;
+
+  const ensureFormat = (input) => {
+    if (formatResolved) return;
+    const detected = detectDateFormat(input);
+    if (!detected) return;
+    applyFormat(detected);
+    formatResolved = true;
+    try {
+      localStorage.setItem(DATE_FORMAT_KEY, DATE_FORMAT);
+    } catch {
+      // ignore storage failures
+    }
+  };
 
   const setNativeValue = (input, value) => {
     const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
@@ -172,6 +273,7 @@
     const key = event.key;
     if (key !== 'ArrowDown' && key !== 'ArrowLeft' && key !== 'ArrowRight') return;
 
+    ensureFormat(input);
     event.preventDefault();
 
     const base = parseDate(input.value) || today();
@@ -180,137 +282,13 @@
     else applyDate(input, addDays(base, 1));
   };
 
-  const showFormatDialog = () =>
-    new Promise((resolve) => {
-      const overlay = document.createElement('div');
-      overlay.className = 'mgx-modal-overlay';
-
-      const modal = document.createElement('div');
-      modal.className = 'mgx-modal mgx-date-format-dialog';
-      modal.setAttribute('role', 'dialog');
-      modal.setAttribute('aria-modal', 'true');
-      modal.setAttribute('aria-labelledby', 'mgx-date-format-title');
-
-      const header = document.createElement('div');
-      header.className = 'mgx-modal-header';
-      const title = document.createElement('span');
-      title.id = 'mgx-date-format-title';
-      title.textContent = 'Date input helper';
-      const closeBtn = document.createElement('button');
-      closeBtn.type = 'button';
-      closeBtn.textContent = 'Close';
-      header.append(title, closeBtn);
-
-      const body = document.createElement('div');
-      body.className = 'mgx-date-format-body';
-
-      const label = document.createElement('label');
-      label.className = 'mgx-date-format-field';
-      const labelText = document.createElement('span');
-      labelText.textContent = 'Date format';
-      const input = document.createElement('input');
-      input.type = 'text';
-      input.className = 'mgx-date-format-input';
-      input.value = readSavedFormat();
-      input.autocomplete = 'off';
-      input.spellcheck = false;
-      label.append(labelText, input);
-
-      const hint = document.createElement('div');
-      hint.className = 'mgx-date-format-hint';
-      hint.textContent = 'Use D, DD, M, MM, YY, or YYYY. Example: DD/MM/YYYY';
-
-      const preview = document.createElement('div');
-      preview.className = 'mgx-date-format-preview';
-
-      const error = document.createElement('div');
-      error.className = 'mgx-date-format-error';
-
-      const actions = document.createElement('div');
-      actions.className = 'mgx-date-format-actions';
-      const cancelBtn = document.createElement('button');
-      cancelBtn.type = 'button';
-      cancelBtn.textContent = 'Cancel';
-      const saveBtn = document.createElement('button');
-      saveBtn.type = 'button';
-      saveBtn.className = 'mgx-date-format-save';
-      saveBtn.textContent = 'Save';
-      actions.append(cancelBtn, saveBtn);
-
-      body.append(label, hint, preview, error, actions);
-      modal.append(header, body);
-      overlay.appendChild(modal);
-      document.body.appendChild(overlay);
-
-      const close = (ok) => {
-        document.removeEventListener('keydown', onKey, true);
-        overlay.remove();
-        resolve(ok);
-      };
-
-      const updatePreview = () => {
-        const format = normalizeFormat(input.value);
-        const message = validateFormat(format);
-        if (message) {
-          preview.textContent = '';
-          error.textContent = message;
-          saveBtn.disabled = true;
-          return false;
-        }
-        preview.textContent = `Preview: ${formatDate(today(), format)}`;
-        error.textContent = '';
-        saveBtn.disabled = false;
-        return true;
-      };
-
-      const save = () => {
-        const format = normalizeFormat(input.value);
-        if (!updatePreview()) {
-          input.focus();
-          return;
-        }
-        try {
-          localStorage.setItem(DATE_FORMAT_KEY, format);
-        } catch {
-          error.textContent = 'Could not save the date format.';
-          return;
-        }
-        close(true);
-      };
-
-      const onKey = (event) => {
-        if (event.key === 'Escape') {
-          event.preventDefault();
-          event.stopPropagation();
-          close(false);
-        } else if (event.key === 'Enter' && event.target === input) {
-          event.preventDefault();
-          event.stopPropagation();
-          save();
-        }
-      };
-
-      overlay.addEventListener('click', (event) => {
-        if (event.target === overlay) close(false);
-      });
-      closeBtn.addEventListener('click', () => close(false));
-      cancelBtn.addEventListener('click', () => close(false));
-      saveBtn.addEventListener('click', save);
-      input.addEventListener('input', updatePreview);
-      document.addEventListener('keydown', onKey, true);
-
-      updatePreview();
-      input.focus();
-      input.select();
-    });
-
   (window.MGX_FEATURES = window.MGX_FEATURES || []).push({
     id: 'dateInputHelper',
     name: 'Date input helper',
-    desc: 'Asks for your date format when enabled. While a date field is focused: Down sets today, Left sets the previous day, and Right sets the next day.',
+    desc: 'Detects your date format automatically. While a date field is focused: Down sets today, Left sets the previous day, and Right sets the next day.',
     featureScope: 'localStorageCheckbox',
-    beforeEnable: showFormatDialog,
     enable() {
+      formatResolved = false;
       applyFormat(readSavedFormat());
       document.addEventListener('keydown', handleKeyDown, true);
       document.addEventListener('focus', handleFocusCapture, true);
@@ -319,6 +297,7 @@
       document.removeEventListener('keydown', handleKeyDown, true);
       document.removeEventListener('focus', handleFocusCapture, true);
       suppressFocusTarget = null;
+      formatResolved = false;
     },
   });
 })();
