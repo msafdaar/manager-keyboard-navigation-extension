@@ -577,8 +577,8 @@ tbody tr.mgx-rowaction-delete > td::after {
   overflow: hidden;
   text-overflow: ellipsis;
   font-variant-numeric: tabular-nums;
-  pointer-events: none;
-  user-select: none;
+  pointer-events: auto;
+  user-select: text;
 }
 
 #mgx-quickcalc-strip[hidden] {

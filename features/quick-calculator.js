@@ -11,7 +11,7 @@
   // -----------------------
 
   const STRIP_ID = 'mgx-quickcalc-strip';
-  const IGNORED_SELECTOR = '#mgcmd-bar, .mgx-modal-overlay';
+  const IGNORED_SELECTOR = `#mgcmd-bar, .mgx-modal-overlay, #${STRIP_ID}`;
   const FORM_FIELD_SELECTOR = 'input, textarea, select';
 
   const showMultiply = MODE === 'multiply' || MODE === 'both';
@@ -457,6 +457,7 @@
 
     const info = getSelectionInfo();
     if (!info) {
+      if (isSelectionInsideStrip(getActiveDocument())) return;
       hideCalculation();
       return;
     }
@@ -477,7 +478,30 @@
     }
     scheduleUpdate(0);
   };
-  const handleMouseDown = () => hideCalculation();
+  const isSelectionInsideStrip = (doc) => {
+    if (!strip || !calculationVisible) return false;
+
+    let selection;
+    try {
+      selection = doc.defaultView.getSelection();
+    } catch {
+      return false;
+    }
+    if (!selection || selection.rangeCount === 0) return false;
+
+    const anchor = selection.anchorNode;
+    const focus = selection.focusNode;
+    const anchorElement = anchor?.nodeType === 1 ? anchor : anchor?.parentElement;
+    const focusElement = focus?.nodeType === 1 ? focus : focus?.parentElement;
+    return Boolean(
+      anchorElement?.closest(`#${STRIP_ID}`) || focusElement?.closest(`#${STRIP_ID}`),
+    );
+  };
+
+  const handleMouseDown = (event) => {
+    if (event.target?.closest?.(`#${STRIP_ID}`)) return;
+    hideCalculation();
+  };
   const handleKeyDown = (event) => {
     if (event.key === 'Escape') hideCalculation();
   };
