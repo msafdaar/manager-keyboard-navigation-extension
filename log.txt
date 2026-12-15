@@ -1,0 +1,16 @@
+[mgcmd][dateInputHelper] enabled; initial format D-M-YYYY
+date-input-helper.js:335 [mgcmd][dateInputHelper] ensureFormat: attempting detection, current D-M-YYYY
+date-format-probe.page.js:44 [mgcmd][dateFormatProbe] candidates (4) [{…}, {…}, {…}, {…}]
+date-format-probe.page.js:54 [mgcmd][dateFormatProbe] chosen {name: 'DatePicker', hasFormatDate: 'function', hasStringify: 'undefined', innerFormat: 'D-M-YYYY', format: 'D-M-YYYY'}
+date-format-probe.page.js:94 [mgcmd][dateFormatProbe] vm {name: 'DatePicker', hasFormatDate: 'function', hasStringify: 'undefined', innerFormat: 'D-M-YYYY', format: 'D-M-YYYY'} fmt D-M-YYYY
+date-format-probe.page.js:99 [mgcmd][dateFormatProbe] formatDate(date) ok 27-3-2001
+date-format-probe.page.js:99 [mgcmd][dateFormatProbe] formatDate(date) ok 4-3-2001
+date-format-probe.page.js:99 [mgcmd][dateFormatProbe] formatDate(date) ok 27-3-2005
+date-format-probe.page.js:126 [mgcmd][dateFormatProbe] samples (3) ['27-3-2001', '4-3-2001', '27-3-2005']
+date-format-probe.page.js:155 [mgcmd][dateFormatProbe] reconstructed D-M-YYYY validation ok
+date-format-probe.page.js:171 [mgcmd][dateFormatProbe] result D-M-YYYY
+date-input-helper.js:195 [mgcmd][dateInputHelper] page probe {probed: true, detected: 'D-M-YYYY'}
+date-input-helper.js:202 [mgcmd][dateInputHelper] detect: using page probe result D-M-YYYY
+date-input-helper.js:343 [mgcmd][dateInputHelper] ensureFormat: applied detected format D-M-YYYY
+date-input-helper.js:376 [mgcmd][dateInputHelper] applyDate {format: 'D-M-YYYY', date: 'Tue Dec 15 2026', value: '15-12-2026', previous: '14-12-2026', pickerOpen: true}
+date-input-helper.js:376 [mgcmd][dateInputHelper] applyDate {format: 'D-M-YYYY', date: 'Mon Dec 14 2026', value: '14-12-2026', previous: '15-12-2026', pickerOpen: true}

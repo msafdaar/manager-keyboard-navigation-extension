@@ -154,7 +154,20 @@
     return segments;
   };
 
+  const probeViaPage = (input) => {
+    const root = input.closest('.mx-datepicker');
+    if (!root) return null;
+    delete root.dataset.mgxDateFormatDetected;
+    delete root.dataset.mgxDateFormatProbed;
+    input.dispatchEvent(new CustomEvent('mgx:date-format-probe', { bubbles: true }));
+    const detected = root.dataset.mgxDateFormatDetected || '';
+    return detected || null;
+  };
+
   const detectDateFormat = (input) => {
+    const pageDetected = probeViaPage(input);
+    if (pageDetected && !validateFormat(pageDetected)) return pageDetected;
+
     const vm = getDatePickerVm(input);
     if (!vm || typeof vm.formatDate !== 'function') return null;
 
